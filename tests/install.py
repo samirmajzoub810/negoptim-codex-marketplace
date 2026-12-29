@@ -16,16 +16,29 @@ dx=sandbox/'sample dx'
 (dx/'force-app').mkdir(parents=True)
 (dx/'sfdx-project.json').write_text('{"packageDirectories":[{"path":"force-app"}]}')
 (dx/'.negoptim-codex-standards.json').write_text('{"mode":"auto","aiReview":"off"}')
-env={k:v for k,v in os.environ.items() if not any(s in k.upper() for s in ['KEY','SECRET','PASSWORD','TOKEN','NODE_OPTIONS','SFDX_','SF_','PROGRAMFILES','APPDATA'])}
+env={k:v for k,v in os.environ.items() if not any(s in k.upper() for s in ['KEY','SECRET','PASSWORD','TOKEN','NODE_OPTIONS','SFDX_','SF_','PROGRAMFILES','APPDATA','GIT_CONFIG_COUNT','GIT_CONFIG_VALUE_','GIT_CONFIG_PARAMETERS'])}
 env.update(CODEX_HOME=str(sandbox/'codex'),CODEX_DISABLE_ANALYTICS='1',CODEX_DISABLE_UPDATE_CHECK='1')
 Path(env['CODEX_HOME']).mkdir()
 def install(*args):
-    return json.loads(subprocess.check_output(['codex','plugin',*args,'--json'],env=env,cwd=dx,timeout=45))
+    cmd=['codex','plugin',*args,'--json']
+    r=subprocess.run(cmd,env=env,cwd=dx,capture_output=True,timeout=90)
+    if (r.returncode and os.name=='nt' and args[:2]==('marketplace','add') and
+            b'SEC_E_NO_CREDENTIALS' in r.stderr and b'schannel' in r.stderr.lower()):
+        # Some restricted Windows shells cannot start Schannel. Retry just this
+        # public clone with Git for Windows OpenSSL and normal TLS verification.
+        print('Schannel unavailable. Retrying the test clone with Git OpenSSL.',flush=True)
+        r=subprocess.run(cmd,env={**env,'GIT_CONFIG_COUNT':'2','GIT_CONFIG_KEY_1':'http.sslBackend',
+                         'GIT_CONFIG_VALUE_1':'openssl'},cwd=dx,capture_output=True,timeout=90)
+    if r.returncode:
+        raise RuntimeError('Codex plugin command failed. '+r.stderr.decode('utf8','replace')[-1300:])
+    return json.loads(r.stdout)
 # A fixture under .verify must never inherit the marketplace's Git baseline.
 env.update(GIT_CEILING_DIRECTORIES=str(sandbox),GIT_TERMINAL_PROMPT='0')
 source=repo
 remote=sys.argv[1:2]==['--github']
 if remote:
+    if os.name=='nt':
+        env.update(GIT_CONFIG_COUNT='1',GIT_CONFIG_KEY_0='core.longpaths',GIT_CONFIG_VALUE_0='true')
     if len(sys.argv)>3: raise SystemExit('Usage: tests/install.py --github [ref]')
     source='samirmajzoub810/negoptim-codex-marketplace'
     ref=sys.argv[2] if len(sys.argv)==3 else 'main'
@@ -210,6 +223,25 @@ calls=[json.loads(x) for x in probe.read_text().splitlines()]
 assert len(calls)==1 and '--dry-run' in calls[0] and 'tester@example.invalid' in calls[0]
 assert len(log())==8
 print('Grid and Toolkit probes OK. Alias, ambiguity, version and sandbox controls passed.')
+# Exercise all six installed hook commands with a real temporary DX tree.
+combined=handler('UserPromptSubmit',prompt='Grid Settings table with KPI boxes')
+hints=combined['hookSpecificOutput']['additionalContext']
+assert 'negoptim-codex-grid-settings' in hints and 'negoptim-codex-toolkit' in hints
+patch='*** Begin Patch\n*** Add File: force-app/Sample.cls\n+public with sharing class Sample { Double amount; }\n*** End Patch'
+def before():
+    return handler('PreToolUse',tool_name='apply_patch',tool_input={'command':patch}).get('hookSpecificOutput',{}).get('additionalContext','')
+assert 'negoptim-codex-apex' in before() and not before()
+assert handler('PostCompact')=={}
+assert 'negoptim-codex-apex' in before()
+(dx/'force-app/Sample.cls').write_text('public with sharing class Sample { Double amount; }\n')
+assert handler('PostToolUse',tool_name='apply_patch',tool_input={'command':patch})=={}
+feedback=handler('Stop')
+assert feedback.get('decision')=='block' and 'apx-dec' in feedback['reason'],feedback
+assert 'decision' not in handler('Stop',stop_hook_active=True)
+(dx/'force-app/Sample.cls').unlink()
+assert handler('Stop')=={}
+assert len(log())==8
+print('All six installed hook commands exercised. Skill reset and Apex feedback passed.')
 install('remove',selector)
 assert not any(x['pluginId']==selector for x in install('list','--marketplace','negoptim-codex')['installed'])
 install('marketplace','remove','negoptim-codex')
