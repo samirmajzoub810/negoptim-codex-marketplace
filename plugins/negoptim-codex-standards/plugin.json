@@ -1,0 +1,15 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "negoptim-codex-standards",
+  "version": "0.2.0",
+  "description": "Salesforce standards, changed-line checks and controlled org actions.",
+  "extensions": {
+    "com.openai": {
+      "hooks": "./hooks/hooks.json",
+      "interface": {
+        "displayName": "negOptim Standards for Codex",
+        "shortDescription": "Salesforce standards, changed-line checks and controlled org actions."
+      }
+    }
+  }
+}

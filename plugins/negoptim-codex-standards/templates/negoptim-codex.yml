@@ -1,0 +1,25 @@
+name: negOptim Codex standards
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  standards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Run trusted checker against PR changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          policy="$RUNNER_TEMP/codex-policy"
+          mkdir -p "$policy"
+          git archive "$BASE" .negoptim-codex-ci .negoptim-codex-standards.json .negoptim-codex-baseline.json .negoptim-codex-exceptions.json .negoptim-codex-known-syntax.json sfdx-project.json | tar -x -C "$policy"
+          node "$policy/.negoptim-codex-ci/scripts/ci.mjs" "$BASE"

@@ -1,0 +1,4 @@
+# Preserve the exact bytes of the marketplace descriptor and installed plugin.
+* text=auto eol=lf
+/plugins/** -text
+/.agents/plugins/marketplace.json -text

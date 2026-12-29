@@ -1,0 +1,25 @@
+.verify/
+dist/
+__pycache__/
+*.pyc
+eval/*/work/
+eval/*/results/
+.sf/
+.sfdx/
+.env*
+.negoptim-codex/
+node_modules/
+
+# Private release evidence and reference-only integration fixtures.
+/evidence/
+/eval/
+/PARITY.md
+/MAINTAINERS.md
+/source-inventory.json
+/tests/compare.py
+/tests/skills.py
+/tests/windows-stdio.mjs
+/.codex/
+/.negoptim-codex-*.json
+/negoptim-codex-review/
+*.log

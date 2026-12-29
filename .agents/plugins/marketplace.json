@@ -1,0 +1,20 @@
+{
+  "name": "negoptim-codex",
+  "interface": {
+    "displayName": "negOptim Codex"
+  },
+  "plugins": [
+    {
+      "name": "negoptim-codex-standards",
+      "source": {
+        "source": "local",
+        "path": "./plugins/negoptim-codex-standards"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
